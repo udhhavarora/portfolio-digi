@@ -2704,15 +2704,22 @@
           if (busy) return;
           busy = true;
           const top = cards[order[0]];
+          // finish() runs once, whether the tween completes or a resize/layout interrupts it,
+          // so the deck can never get stuck in the busy state
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            order.push(order.shift());
+            gsap.set(top, { x: 0, rotation: 0, zIndex: 0 });
+            layout(.6);
+            busy = false;
+          };
           gsap.to(top, {
             x: -80, rotation: -4, opacity: 0, duration: .35, ease: 'power2.in',
-            onComplete: () => {
-              order.push(order.shift());
-              gsap.set(top, { x: 0, rotation: 0, zIndex: 0 });
-              layout(.6);
-              busy = false;
-            }
+            onComplete: finish
           });
+          gsap.delayedCall(.5, finish);
         }
 
         function prev() {
@@ -2767,8 +2774,10 @@
 
         size();
         layout(0);
-        window.addEventListener('resize', () => { size(); layout(0); });
-        if (document.fonts) document.fonts.ready.then(() => { size(); layout(0); });
+        // Never re-layout mid-animation: phones fire resize whenever the browser bar shows or hides
+        const refresh = () => { size(); if (!busy) layout(0); };
+        window.addEventListener('resize', refresh);
+        if (document.fonts) document.fonts.ready.then(refresh);
       }
 
       /* ---------- Skill flashcards ---------- */
